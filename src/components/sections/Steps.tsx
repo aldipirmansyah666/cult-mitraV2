@@ -1,11 +1,13 @@
 "use client";
 import { motion } from "framer-motion";
 import { UserPlus, Wallet, ShieldCheck, TrendingUp, ArrowRight } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Badge from "@/components/ui/Badge";
+import Link from "next/link";
 import { steps } from "@/data/content";
 
-const icons: Record<string, any> = { UserPlus, Wallet, ShieldCheck, TrendingUp };
+const icons: Record<string, LucideIcon> = { UserPlus, Wallet, ShieldCheck, TrendingUp };
 
 export default function Steps() {
   return (
@@ -46,7 +48,7 @@ export default function Steps() {
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <a href="/daftar" className="inline-flex h-12 items-center justify-center rounded-full bg-primary px-8 text-sm font-black text-white shadow-[0_8px_24px_rgba(255,59,10,0.3)] hover:bg-primary-hover">Mulai Daftar — Gratis <ArrowRight className="ml-2 h-4 w-4" /></a>
+          <Link href="/daftar" className="inline-flex h-12 items-center justify-center rounded-full bg-primary px-8 text-sm font-black text-white shadow-[0_8px_24px_rgba(255,59,10,0.3)] hover:bg-primary-hover">Mulai Daftar — Gratis <ArrowRight className="ml-2 h-4 w-4" /></Link>
           <span className="text-xs text-muted">Estimasi aktivasi &lt; 24 jam • Deposit 10rb langsung jalan</span>
         </div>
       </Container>

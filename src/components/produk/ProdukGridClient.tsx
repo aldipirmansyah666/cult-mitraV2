@@ -1,11 +1,11 @@
 "use client";
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Grid3X3, ArrowRight, Search } from "lucide-react";
-import { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight } from "lucide-react";
+import { Grid3X3, ArrowRight, Search, Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { categories, featuredProductDetail } from "@/data/products";
 
-const iconMap: Record<string, any> = { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 };
+const iconMap: Record<string, LucideIcon> = { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 };
 
 const filters = ["Semua", "Paling Cuan", "Tagihan", "Digital"] as const;
 
@@ -47,6 +47,7 @@ export default function ProdukGridClient() {
             <button
               key={f}
               onClick={() => setFilter(f)}
+              aria-pressed={filter === f}
               className={`rounded-full px-4 py-2 text-xs font-bold transition ${filter === f ? "bg-navy text-white shadow" : "bg-surface hover:bg-white border border-border text-body"}`}
             >
               {f}
@@ -55,8 +56,10 @@ export default function ProdukGridClient() {
           <span className="ml-1 text-xs text-muted">{list.length} kategori</span>
         </div>
         <div className="relative w-full sm:w-[320px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <label htmlFor="produk-search" className="sr-only">Cari produk</label>
           <input
+            id="produk-search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Cari: PLN, PDAM, OVO, PBB..."

@@ -6,7 +6,8 @@ import Footer from "@/components/layout/Footer";
 import FloatingWhatsApp from "@/components/ui/FloatingWhatsApp";
 import Container from "@/components/ui/Container";
 import PageHero from "@/components/ui/PageHero";
-import { generateRegistrationWhatsAppUrl } from "@/lib/utils";
+import { generateRegistrationWhatsAppUrl, isValidEmail, isValidIndonesianPhone } from "@/lib/utils";
+import { siteConfig } from "@/config/site";
 import type { RegistrationFormData } from "@/types";
 
 const steps = ["Informasi Diri", "Informasi Usaha", "Pilihan Aplikasi", "Review & Kirim"];
@@ -41,16 +42,19 @@ export default function DaftarPage() {
       if (!form.namaLoket.trim()) e.namaLoket="Wajib diisi";
       if (!form.pemilik.trim()) e.pemilik="Wajib diisi";
       if (!form.noKtp.trim()) e.noKtp="Wajib diisi";
+      else if (!/^\d{16}$/.test(form.noKtp.replace(/\s/g, ""))) e.noKtp="NIK harus 16 digit angka";
       if (!form.alamat.trim()) e.alamat="Wajib diisi";
       if (!form.kota.trim()) e.kota="Wajib diisi";
       if (!form.noHandphone.trim()) e.noHandphone="Wajib diisi";
+      else if (!isValidIndonesianPhone(form.noHandphone)) e.noHandphone="Format No HP salah (contoh: 0812xxxxxxx)";
       if (!form.email.trim()) e.email="Wajib diisi";
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email="Format email salah";
+      else if (!isValidEmail(form.email)) e.email="Format email salah";
     } else if (s===1) {
       if (!form.jenisUsaha.trim()) e.jenisUsaha="Wajib diisi";
       if (!form.feeMasukKe) e.feeMasukKe="Pilih salah satu";
       if (form.feeMasukKe==="rekening") {
         if (!form.noRekening.trim()) e.noRekening="Wajib diisi";
+        else if (!/^\d{6,20}$/.test(form.noRekening.replace(/[\s\-.]/g, ""))) e.noRekening="No rekening 6-20 digit angka";
         if (!form.namaBank.trim()) e.namaBank="Wajib diisi";
         if (!form.atasNama.trim()) e.atasNama="Wajib diisi";
       }
@@ -74,7 +78,7 @@ export default function DaftarPage() {
     <>
       <Navbar />
       <main>
-        <PageHero badge="Pendaftaran Gratis • 2 Menit Jadi" title={<>Mulai Jadi <span className="bg-gradient-to-r from-primary to-orange-500 bg-clip-text text-transparent">Mitra Cult</span></>} description="Form lengkap 4 langkah — data dikirim via WhatsApp ke Admin resmi untuk verifikasi KTP/NIK. Tanpa biaya daftar." breadcrumb={[{ label:"Daftar"}]} />
+        <PageHero badge="Pendaftaran Gratis • 2 Menit Jadi" title={<>Mulai Jadi <span className="bg-gradient-to-r from-primary to-orange-500 bg-clip-text text-transparent">Mitra Cult</span></>} description="Form 4 langkah — hanya data dasar yang dikirim via WhatsApp ke Admin resmi. NIK/KTP & rekening TIDAK dikirim via chat, cukup ditunjukkan saat verifikasi. Tanpa biaya daftar." breadcrumb={[{ label:"Daftar"}]} />
         <section className="bg-[#FCFBF9] py-10">
           <Container>
             <div className="grid gap-8 lg:grid-cols-5">
@@ -88,11 +92,11 @@ export default function DaftarPage() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-6 rounded-2xl border bg-white p-4 text-xs leading-relaxed text-muted">Pendaftaran gratis. KTP & NIK diminta via WhatsApp untuk verifikasi. Deposit mulai Rp10.000 setelah akun aktif.</div>
+                <div className="mt-6 rounded-2xl border bg-white p-4 text-xs leading-relaxed text-muted">Pendaftaran gratis. NIK/KTP & data rekening <b>tidak dikirim via WhatsApp</b> — hanya ditunjukkan saat verifikasi resmi ke Admin. Deposit mulai Rp10.000 setelah akun aktif.</div>
                 <div className="mt-4 rounded-2xl bg-navy p-4 text-white">
                   <div className="text-xs font-bold">Kenapa via WhatsApp?</div>
-                  <p className="mt-1 text-xs text-white/70">Tanpa backend ribet. Data langsung ke Admin resmi 0851-7323-1909. Aman & ada bukti chat.</p>
-                  <div className="mt-2 inline-flex items-center gap-1 text-xs font-bold"><ShieldCheck className="h-4 w-4" /> Aman • Cepat • Resmi</div>
+                  <p className="mt-1 text-xs text-white/70">Tanpa backend ribet. Hanya data dasar ke Admin resmi {siteConfig.whatsapp.displayNumber}. Ada bukti chat.</p>
+                  <div className="mt-2 inline-flex items-center gap-1 text-xs font-bold"><ShieldCheck className="h-4 w-4" /> Cepat • Resmi • Minim Data</div>
                 </div>
               </div>
 
@@ -114,7 +118,7 @@ export default function DaftarPage() {
                         <div><label className="text-sm font-semibold">Nama Loket *</label><input value={form.namaLoket} onChange={e=>upd("namaLoket",e.target.value)} placeholder="Loket Berkah Bekasi" className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:bg-white" />{errors.namaLoket && <div className="text-xs text-red-500 mt-1">{errors.namaLoket}</div>}</div>
                         <div><label className="text-sm font-semibold">Pemilik *</label><input value={form.pemilik} onChange={e=>upd("pemilik",e.target.value)} placeholder="Nama lengkap" className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:bg-white" />{errors.pemilik && <div className="text-xs text-red-500 mt-1">{errors.pemilik}</div>}</div>
                       </div>
-                      <div><label className="text-sm font-semibold">No KTP / NIK *</label><input value={form.noKtp} onChange={e=>upd("noKtp",e.target.value)} placeholder="16 digit NIK" className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:bg-white" />{errors.noKtp && <div className="text-xs text-red-500 mt-1">{errors.noKtp}</div>}</div>
+                      <div><label htmlFor="noKtp" className="text-sm font-semibold">No KTP / NIK * (tidak dikirim via WA)</label><input id="noKtp" inputMode="numeric" maxLength={16} value={form.noKtp} onChange={e=>upd("noKtp",e.target.value)} placeholder="16 digit NIK" className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:bg-white" />{errors.noKtp && <div className="text-xs text-red-500 mt-1">{errors.noKtp}</div>}</div>
                       <div><label className="text-sm font-semibold">Alamat Lengkap *</label><textarea value={form.alamat} onChange={e=>upd("alamat",e.target.value)} rows={2} placeholder="Jl. ... Desa/Kel ..." className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:bg-white" />{errors.alamat && <div className="text-xs text-red-500 mt-1">{errors.alamat}</div>}</div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div><label className="text-sm font-semibold">Kota *</label><input value={form.kota} onChange={e=>upd("kota",e.target.value)} placeholder="Bekasi" className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:bg-white" />{errors.kota && <div className="text-xs text-red-500 mt-1">{errors.kota}</div>}</div>
@@ -166,17 +170,14 @@ export default function DaftarPage() {
                       {[
                         ["Nama Loket", form.namaLoket],
                         ["Pemilik", form.pemilik],
-                        ["NIK", form.noKtp],
-                        ["Alamat", `${form.alamat}, ${form.kota}`],
+                        ["Kota", form.kota],
                         ["HP/WA", form.noHandphone],
-                        ["Email", form.email],
                         ["Usaha", form.jenisUsaha],
-                        ["Fee Ke", form.feeMasukKe==="rekening"?"Rekening":"Deposit"],
-                        ["Aplikasi", form.aplikasi],
+                        ["Aplikasi", form.aplikasi === "pc_android" ? "PC & Android" : form.aplikasi],
                       ].map(([k,v])=>(
                         <div key={k} className="flex justify-between border-b py-2"><span className="text-muted">{k}</span><span className="font-bold">{v || "-"}</span></div>
                       ))}
-                      {form.feeMasukKe==="rekening" && <div className="rounded-xl bg-surface border p-3 text-xs">Rek: {form.noRekening} • {form.namaBank} a.n {form.atasNama}</div>}
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-800">Jaminan privasi: NIK/KTP, alamat lengkap, email & data rekening <b>tidak ikut terkirim</b> via WhatsApp. Hanya 6 data dasar di atas yang dikirim. Siapkan KTP fisik untuk verifikasi resmi &lt;24 jam.</div>
                     </div>
                   )}
 
@@ -185,6 +186,7 @@ export default function DaftarPage() {
                     {cur<3 ? <button onClick={next} className="inline-flex items-center gap-2 rounded-full bg-navy px-6 py-3 text-sm font-bold text-white">Selanjutnya <ChevronRight className="h-4 w-4" /></button>
                     : <button onClick={submit} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-3 text-sm font-black text-white">Kirim via WhatsApp <MessageCircle className="h-4 w-4" /></button>}
                   </div>
+                  <p className="mt-4 flex items-start gap-2 rounded-xl bg-surface p-3 text-[11px] leading-relaxed text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Privasi terjaga: NIK/KTP, alamat lengkap, email & rekening hanya tersimpan di perangkat Anda dan tidak dikirim via link WhatsApp. Jangan pernah membagikan foto KTP, PIN, OTP ke siapa pun termasuk yang mengaku CS.</p>
                 </div>
               </div>
             </div>
@@ -197,7 +199,7 @@ export default function DaftarPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl bg-white p-6">
             <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100"><AlertTriangle className="h-5 w-5 text-amber-600" /></div><div className="text-sm font-black">Peringatan Penting</div></div>
-            <p className="mt-3 text-sm text-body">Siapkan <b>foto KTP</b> untuk dilampirkan di WhatsApp — syarat wajib verifikasi.</p>
+            <p className="mt-3 text-sm text-body">Hanya data dasar yang dikirim via WhatsApp. <b>NIK & rekening tidak ikut terkirim</b> — siapkan KTP fisik untuk verifikasi resmi.</p>
             <div className="mt-6 flex gap-3">
               <button onClick={()=>setShowConfirm(false)} className="flex-1 rounded-full border bg-white py-3 text-sm font-bold flex items-center justify-center gap-2"><X className="h-4 w-4" /> Batal</button>
               <button onClick={confirm} className="flex-1 rounded-full bg-primary py-3 text-sm font-black text-white flex items-center justify-center gap-2"><MessageCircle className="h-4 w-4" /> Kirim</button>

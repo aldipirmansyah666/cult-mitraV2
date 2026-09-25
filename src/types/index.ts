@@ -24,8 +24,9 @@ export interface FeeItem {
   product: string;
   category: string;
   subcategory?: string;
-  admin: string;
-  fee: string;
+  /** Nominal dalam Rupiah. `null` = dinamis (diatur mitra) atau tidak ada admin. */
+  admin: number | null;
+  fee: number | null;
   status: "active" | "closed" | "diatur_sendiri";
 }
 

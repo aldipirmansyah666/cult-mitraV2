@@ -1,4 +1,5 @@
-import type { Feature, Step, FAQ, Testimonial } from "@/types";
+import type { Feature, Step, FAQ, Testimonial, DepositInfo } from "@/types";
+import { siteConfig } from "@/config/site";
 
 export const features: Feature[] = [
   { title: "Sistem Super Ngebut", desc: "Transaksi detik-an, 24 jam non-stop. Server redundant 99.8% uptime. Dibuat untuk loket rame.", icon: "Zap", highlight: "1-3 detik" },
@@ -22,9 +23,9 @@ export const faqs: FAQ[] = [
   { q: "Berapa fee/komisi yang didapat?", a: "Bervariasi per produk. Contoh PLN fee Rp450-Rp7.350 tergantung admin Flexi (Rp3.000-10.000). E-Wallet & pulsa margin diatur mitra sendiri. Fee cair H+3 hari kerja ke rekening/saldo, min Rp10.000.", category: "Fee" },
   { q: "Bisa di HP saja atau harus pakai PC?", a: "Bisa keduanya. Android via aplikasi Cult Mitra, PC/laptop via browser Chrome/Firefox. Untuk PC perlu install Aplikasi Pembantu Komputer (Cetak Nota) (gratis). OpenVPN 2.3.2 hanya jika MAC address tidak terdeteksi.", category: "Aplikasi" },
   { q: "Apakah struk bisa dikustom & cetak ulang?", a: "Ya. Atur header/footer (nama loket, alamat, WA) langsung di aplikasi. Dukung Thermal 58/80mm Bluetooth/USB, Dot Matrix, Inkjet/Laser A4/F4 & Portable. Riwayat transaksi bisa cetak ulang kapan saja dan export laporan digital.", category: "Fitur" },
-  { q: "Jam berapa deposit diproses & rekening apa?", a: "Deposit diproses 06.00-22.00 WIB setiap hari via BRI 0389-01-0004-06303, Mandiri 131-001-1408-988, BNI 304776422, BCA 2833780000 a.n Cipta Usaha Makmur. Wajib sertakan kode PPID pada nominal agar otomatis (contoh: Rp125.321 untuk PPID 25321).", category: "Deposit" },
+  { q: "Jam berapa deposit diproses & rekening apa?", a: `Deposit diproses ${siteConfig.depositHours} setiap hari via ${siteConfig.depositAccounts.map((r) => `${r.bank} ${r.norek}`).join(", ")} a.n ${siteConfig.depositAccounts[0].an}. Wajib sertakan kode PPID pada nominal agar otomatis (contoh: Rp125.321 untuk PPID 25321).`, category: "Deposit" },
   { q: "Bagaimana cetak struk & kustom header/footer?", a: "Di pengaturan aplikasi pilih jenis printer: Thermal 58/80mm (Bluetooth/USB), Dot Matrix Epson LX/LQ (Continuous Form 9.5\"/10\"), Inkjet/Laserjet A4/F4, atau Portable Mobile. Atur paper size, margin, orientasi, dan header/footer (nama loket, alamat, WA). Ada test print & cetak ulang dari riwayat. Panduan lengkap di /panduan.", category: "Printer" },
-  { q: "Bagaimana cara daftar?", a: "Klik Daftar Gratis → isi data loket & pemilik → kirim via WhatsApp Admin → verifikasi KTP → akun aktif. Proses rata-rata <24 jam. Data dikirim via wa.me aman.", category: "Pendaftaran" },
+  { q: "Bagaimana cara daftar?", a: "Klik Daftar Gratis → isi data loket & pemilik → kirim data dasar via WhatsApp Admin → tunjukkan KTP saat verifikasi → akun aktif. Proses rata-rata <24 jam. NIK & rekening tidak dikirim via chat.", category: "Pendaftaran" },
 ];
 
 export const testimonials: Testimonial[] = [
@@ -40,12 +41,7 @@ export const promoBanner = {
   link: "/fee",
 };
 
-export const depositRekening = [
-  { bank: "BRI", norek: "0389-01-0004-06303", an: "Cipta Usaha Makmur" },
-  { bank: "MANDIRI", norek: "131-001-1408-988", an: "Cipta Usaha Makmur" },
-  { bank: "BNI", norek: "304776422", an: "Cipta Usaha Makmur" },
-  { bank: "BCA", norek: "2833780000", an: "Cipta Usaha Makmur" },
-];
+export const depositRekening: DepositInfo[] = [...siteConfig.depositAccounts];
 
 export const appDownload = {
   android: "/download#android",

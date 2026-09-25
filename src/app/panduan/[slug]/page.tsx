@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -5,16 +6,38 @@ import Container from "@/components/ui/Container";
 import PageHero from "@/components/ui/PageHero";
 import FloatingWhatsApp from "@/components/ui/FloatingWhatsApp";
 import { guides } from "@/data/guides";
+import { siteConfig } from "@/config/site";
 import Link from "next/link";
-import { ExternalLink, Download, LogIn, Smartphone, Monitor } from "lucide-react";
+import { ExternalLink, Download, LogIn, Smartphone } from "lucide-react";
 import type { GuideCTA } from "@/types";
 
 export function generateStaticParams() { return guides.map(g=>({ slug: g.slug })); }
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const g = guides.find(x=>x.slug===slug);
+  if (!g) return {};
+  const title = `${g.title} | Panduan Cult Mitra`;
+  const description = g.description;
+  const url = `${siteConfig.url}/panduan/${slug}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: "article",
+      locale: "id_ID",
+      siteName: siteConfig.name,
+    },
+    twitter: { card: "summary", title, description },
+  };
+}
+
 function CTABox({ cta }: { cta: GuideCTA[] }) {
   if (!cta || cta.length === 0) return null;
-  const primary = cta.filter(c=>c.variant === "primary");
-  const others = cta.filter(c=>c.variant !== "primary");
   return (
     <div className="rounded-2xl border bg-white p-4 sm:p-5 shadow-sm">
       <div className="text-xs font-black tracking-widest text-navy">AKSI CEPAT — LINK RESMI</div>
@@ -58,7 +81,7 @@ export default async function GuideDetail({ params }: { params: Promise<{ slug: 
         <PageHero badge={g.category} title={g.title} description={g.description} breadcrumb={[{ label: "Panduan", href: "/panduan" }, { label: g.title }]} />
         <section className="bg-white py-10">
           <Container>
-            <div className="mx-auto max-w-3xl rounded-3xl border bg-[#FCFBF9] p-6 sm:p-8">
+            <article className="mx-auto max-w-3xl rounded-3xl border bg-[#FCFBF9] p-6 sm:p-8">
               {g.content && (
                 <>
                   <p className="text-sm leading-relaxed text-body">{g.content.intro}</p>
@@ -84,7 +107,7 @@ export default async function GuideDetail({ params }: { params: Promise<{ slug: 
                 <Link href="/daftar" className="inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-bold text-white">Daftar Gratis</Link>
                 <Link href="/download" className="inline-flex h-11 items-center rounded-full border bg-surface px-6 text-sm font-bold">Download & Login →</Link>
               </div>
-            </div>
+            </article>
           </Container>
         </section>
       </main>

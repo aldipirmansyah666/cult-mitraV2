@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Menu, X, ChevronRight, Download, Monitor } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Logo from "@/components/layout/Logo";
@@ -47,7 +47,7 @@ export default function Navbar() {
       <header className={`sticky top-0 z-50 border-b transition-all ${scrolled ? "bg-white/90 backdrop-blur-xl border-border/60 shadow-sm" : "bg-white border-transparent"}`}>
         <Container>
           <div className="flex h-[64px] items-center justify-between gap-6">
-            <div onClick={scrollToTop}><Logo /></div>
+            <div onClick={scrollToTop}><Logo priority /></div>
 
             <nav className="hidden lg:flex items-center gap-1" aria-label="Navigasi utama">
               {mainNavigation.map((item) => {

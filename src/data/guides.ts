@@ -446,12 +446,7 @@ export const guides: GuideItem[] = [
         },
         {
           title: "Rekening Deposit Resmi",
-          steps: [
-            "BANK BRI — No Rek: 0389-01-0004-06303, a.n: Cipta Usaha Makmur",
-            "BANK MANDIRI — No Rek: 131-001-1408-988, a.n: Cipta Usaha Makmur",
-            "BANK BNI — No Rek: 304776422, a.n: Cipta Usaha Makmur",
-            "BANK BCA — No Rek: 2833780000, a.n: Cipta Usaha Makmur",
-          ],
+          steps: siteConfig.depositAccounts.map((r) => "BANK " + r.bank + " — No Rek: " + r.norek + ", a.n: " + r.an),
           description: "Pilih salah satu. Jika pakai bank yang sama dengan rekening Anda, biasanya lebih cepat.",
         },
         {
@@ -778,7 +773,7 @@ export const guides: GuideItem[] = [
           title: "Cek di Komputer (Browser)",
           steps: [
             "Buka Gmail di browser → menu kiri → klik Lainnya/More → Spam.",
-            "Periksa email по subjek/pengirim/tanggal.",
+            "Periksa email per subjek/pengirim/tanggal.",
             "Gunakan pencarian: ketik kata kunci → cek tab Utama/Promosi/Sosial/Semua Email.",
             "Di komputer coba ketik in:anywhere kata-kunci untuk cari di semua folder termasuk Spam/Sampah.",
             "Periksa juga folder Sampah jika terhapus tanpa sengaja.",

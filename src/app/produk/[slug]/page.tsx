@@ -8,9 +8,17 @@ import PageHero from "@/components/ui/PageHero";
 import FloatingWhatsApp from "@/components/ui/FloatingWhatsApp";
 import { categories, getCategoryBySlug, productDetails } from "@/data/products";
 import { feeItems } from "@/data/fees";
+import { formatRupiah } from "@/lib/utils";
+import type { LucideIcon } from "lucide-react";
 import { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 } from "lucide-react";
 
-const iconMap: Record<string, any> = { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 };
+const iconMap: Record<string, LucideIcon> = { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 };
+
+function formatNominal(v: number | null, fallback = "—") {
+  if (v === null) return fallback;
+  if (v === 0) return "Rp0";
+  return formatRupiah(v);
+}
 
 const seoBySlug: Record<string, { title: string; description: string; keywords: string[] }> = {
   pln: {
@@ -103,8 +111,7 @@ export default async function ProdukDetail({ params }: { params: Promise<{ slug:
   if (!cat) return notFound();
   const Icon = iconMap[cat.icon] || Grid3X3;
   const details = productDetails[cat.id] || [];
-  const fees = feeItems.filter(f => {
-    const s = cat.name.toLowerCase();
+  const fees = feeItems.filter((f) => {
     if (cat.id==="pln" && f.category==="PLN") return true;
     if (cat.id==="pulsa" && f.category.toLowerCase().includes("voucher")) return true;
     if (cat.id==="ewallet" && f.category==="Voucher & E-Money") return true;
@@ -113,6 +120,7 @@ export default async function ProdukDetail({ params }: { params: Promise<{ slug:
     if (cat.id==="multifinance" && f.category==="Multifinance") return true;
     if (cat.id==="telkom" && f.category.includes("Telkom")) return true;
     if (cat.id==="transfer" && f.category==="EDC Mini ATM") return true;
+    if (cat.id==="tiket" && f.category==="Tiket KAI & Kapal Laut") return true;
     return false;
   }).slice(0,12);
 
@@ -148,11 +156,11 @@ export default async function ProdukDetail({ params }: { params: Promise<{ slug:
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-surface">
-                    <tr><th className="px-4 py-3 text-left">Produk</th><th className="px-4 py-3">Admin</th><th className="px-4 py-3">Fee</th><th className="px-4 py-3">Status</th></tr>
+                    <tr><th scope="col" className="px-4 py-3 text-left">Produk</th><th scope="col" className="px-4 py-3">Admin</th><th scope="col" className="px-4 py-3">Fee</th><th scope="col" className="px-4 py-3">Status</th></tr>
                   </thead>
                   <tbody>
-                    {fees.map((f,i)=>(
-                      <tr key={i} className="border-t"><td className="px-4 py-3 font-semibold">{f.product}</td><td className="px-4 py-3">{f.admin}</td><td className="px-4 py-3 font-bold text-success">{f.fee}</td><td className="px-4 py-3">{f.status}</td></tr>
+                    {fees.map((f)=>(
+                      <tr key={`${f.product}-${f.subcategory ?? f.category}-${f.admin ?? "x"}-${f.fee ?? "x"}`} className="border-t"><td className="px-4 py-3 font-semibold">{f.product}</td><td className="px-4 py-3">{formatNominal(f.admin)}</td><td className="px-4 py-3 font-bold text-success">{formatNominal(f.fee, f.status === "diatur_sendiri" ? "Diatur sendiri" : "—")}</td><td className="px-4 py-3">{f.status}</td></tr>
                     ))}
                     {fees.length===0 && <tr><td colSpan={4} className="px-6 py-8 text-center text-muted">Fee diatur mitra (fleksibel) — cek SBPAYS untuk update.</td></tr>}
                   </tbody>

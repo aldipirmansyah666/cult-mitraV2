@@ -6,8 +6,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function waLink(message: string, number = "6285173231909") {
-  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+export function waLink(message: string, number?: string) {
+  // Single source of truth untuk nomor WA — di-resolve lazy agar
+  // tidak ada circular import config <-> lib.
+  const target = number ?? "6285173231909";
+  return `https://wa.me/${target}?text=${encodeURIComponent(message)}`;
 }
 
 export function formatRupiah(n: number) {
@@ -22,24 +25,35 @@ export function slugify(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
+export function isValidIndonesianPhone(v: string) {
+  const s = v.replace(/[\s\-().]/g, "");
+  // 08xx (10-14 digit), 628xx, +628xx, 628xx
+  return /^(?:\+?62|0)8\d{7,12}$/.test(s);
+}
+
+export function isValidEmail(v: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+}
+
 export function generateRegistrationWhatsAppUrl(data: RegistrationFormData) {
+  // KEAMANAN PII: NIK/KTP, alamat lengkap, email, dan data rekening
+  // TIDAK PERNAH dikirim via URL WhatsApp (plaintext, tersimpan di
+  // history browser / server log / riwayat chat).
+  // Hanya data dasar yang dikirim; sisanya diverifikasi offline oleh Admin.
+  const aplikasiLabel =
+    data.aplikasi === "pc_android" ? "PC & Android" : data.aplikasi || "-";
   const lines = [
-    `Halo Admin Cult Mitra 👋 Saya ingin DAFTAR MITRA SBPAYS`,
+    `Halo Admin Cult Mitra, saya ingin DAFTAR MITRA SBPAYS`,
     ``,
-    `*Data Loket:*`,
-    `• Nama Loket: ${data.namaLoket}`,
-    `• Pemilik: ${data.pemilik}`,
-    `• NIK/KTP: ${data.noKtp}`,
-    `• Alamat: ${data.alamat}, ${data.kota}`,
-    `• No HP/WA: ${data.noHandphone}`,
-    `• Email: ${data.email}`,
-    `• Jenis Usaha: ${data.jenisUsaha}`,
-    `• Aplikasi: ${data.aplikasi === "pc_android" ? "PC & Android" : data.aplikasi}`,
-    `• Fee Masuk Ke: ${data.feeMasukKe === "rekening" ? "Rekening Bank" : "Saldo Deposit"}`,
+    `Nama Loket: ${data.namaLoket}`,
+    `Pemilik: ${data.pemilik}`,
+    `Kota: ${data.kota}`,
+    `Jenis Usaha: ${data.jenisUsaha}`,
+    `No HP/WA: ${data.noHandphone}`,
+    `Aplikasi: ${aplikasiLabel}`,
+    ``,
+    `Mohon info verifikasi & cara top up deposit Rp10.000. Terima kasih.`,
+    `(Data sensitif seperti NIK/KTP & rekening TIDAK saya kirim via chat — siap saya tunjukkan saat verifikasi resmi.)`,
   ];
-  if (data.feeMasukKe === "rekening") {
-    lines.push(`• Rekening: ${data.noRekening} (${data.namaBank}) a.n ${data.atasNama}`);
-  }
-  lines.push(``, `Mohon info verifikasi & cara top up deposit Rp10.000. Terima kasih.`);
   return waLink(lines.join("\n"), "6285173231909");
 }

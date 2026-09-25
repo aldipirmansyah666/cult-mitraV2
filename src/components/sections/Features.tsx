@@ -1,11 +1,12 @@
 "use client";
 import { motion } from "framer-motion";
 import { Zap, Coins, SlidersHorizontal, Printer, MonitorSmartphone, Headset } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Badge from "@/components/ui/Badge";
 import { features } from "@/data/content";
 
-const map: Record<string, any> = { Zap, Coins, SlidersHorizontal, Printer, MonitorSmartphone, Headset };
+const map: Record<string, LucideIcon> = { Zap, Coins, SlidersHorizontal, Printer, MonitorSmartphone, Headset };
 
 export default function Features() {
   return (

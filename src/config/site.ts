@@ -30,7 +30,7 @@ export const siteConfig = {
   social: {
     cum: "https://ciptausahamakmur.co.id",
   },
-  ogImage: "/og-cultmitra.png",
+  ogImage: "/images/og-default.png",
   // ── Sentral Download & Login (resmi SBPAYS — env overrideable) ──
   apps: {
     android: {
@@ -42,9 +42,9 @@ export const siteConfig = {
     },
     web: {
       loginUrls: [
-        process.env.NEXT_PUBLIC_LOGIN_URL_1 || "http://ppob2.sbpays-ppob.com",
-        process.env.NEXT_PUBLIC_LOGIN_URL_2 || "http://ppob2.bck.sbpays-ppob.com",
-        process.env.NEXT_PUBLIC_LOGIN_URL_3 || "http://other.sbpays-ppob.com",
+        process.env.NEXT_PUBLIC_LOGIN_URL_1 || "https://ppob2.sbpays-ppob.com",
+        process.env.NEXT_PUBLIC_LOGIN_URL_2 || "https://ppob2.bck.sbpays-ppob.com",
+        process.env.NEXT_PUBLIC_LOGIN_URL_3 || "https://other.sbpays-ppob.com",
       ],
       primaryLogin: process.env.NEXT_PUBLIC_LOGIN_PRIMARY_URL || "https://ppob4.sbpays-ppob.com",
     },

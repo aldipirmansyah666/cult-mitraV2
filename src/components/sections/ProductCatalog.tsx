@@ -1,26 +1,26 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3, Sparkles, ArrowRight } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Badge from "@/components/ui/Badge";
 import { categories } from "@/data/products";
 
-const iconMap: Record<string, any> = { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 };
+const iconMap: Record<string, LucideIcon> = { Zap, Smartphone, Wallet, Heart, Droplets, Building2, CreditCard, Wifi, Ticket, ArrowLeftRight, Grid3X3 };
 
 export default function ProductCatalog() {
   const [active, setActive] = useState<string | null>("pln");
   const detailRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (active && detailRef.current) {
-      detailRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [active]);
 
   // Hybrid: homepage hanya preview 8 kategori populer/unggulan (3 popular + 5 terlaris)
-  const popularSorted = [...categories].sort((a, b) => Number(!!b.popular) - Number(!!a.popular));
-  const previewList = popularSorted.slice(0, 8);
+  // NOTE: auto-scroll saat mount/switch DIHAPUS — user tidak lagi "diculik" scroll-nya.
+  // Detail tetap dirender di bawah grid; user scroll manual atau klik CTA.
+  const previewList = useMemo(() => {
+    const popularSorted = [...categories].sort((a, b) => Number(!!b.popular) - Number(!!a.popular));
+    return popularSorted.slice(0, 8);
+  }, []);
 
   return (
     <section id="produk" className="bg-white py-14 sm:py-20">
@@ -40,10 +40,10 @@ export default function ProductCatalog() {
                 key={c.id}
                 initial={{opacity:0, y:8}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:i*0.02}}
                 onClick={()=>{
-                  const next = isActive ? null : c.id;
-                  setActive(next);
-                  if (next) setTimeout(()=> detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+                  setActive(isActive ? null : c.id);
                 }}
+                aria-expanded={isActive}
+                aria-controls="produk-detail-panel"
                 className={`group relative overflow-hidden rounded-2xl border p-4 text-left transition-all ${isActive ? "border-navy bg-navy text-white shadow-xl scale-[1.02]" : "border-border bg-surface hover:bg-white hover:shadow-md hover:-translate-y-0.5"}`}
               >
                 {c.popular && <span className={`absolute right-3 top-3 rounded-full px-2 py-1 text-[10px] font-black tracking-wide ${isActive?"bg-white text-navy":"bg-amber-400 text-navy"}`}>POPULER</span>}
@@ -67,10 +67,11 @@ export default function ProductCatalog() {
 
         <AnimatePresence>
           {active && (
-            <motion.div ref={detailRef} initial={{opacity:0, y:10}} animate={{opacity:1,y:0}} exit={{opacity:0, y:10}} className="mt-6 rounded-3xl border border-border bg-gradient-to-br from-surface to-white p-5 sm:p-6">
+            <motion.div ref={detailRef} id="produk-detail-panel" initial={{opacity:0, y:10}} animate={{opacity:1,y:0}} exit={{opacity:0, y:10}} className="mt-6 scroll-mt-24 rounded-3xl border border-border bg-gradient-to-br from-surface to-white p-5 sm:p-6">
               {(() => {
-                const c = categories.find(x=>x.id===active)!;
-                const Icon = iconMap[c.icon];
+                const c = categories.find(x=>x.id===active);
+                if (!c) return null;
+                const Icon = iconMap[c.icon] || Grid3X3;
                 return (
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex gap-3">
@@ -79,8 +80,8 @@ export default function ProductCatalog() {
                         <div className="text-base font-black text-navy">{c.name} — Detail Cepat</div>
                         <div className="text-sm text-body">{c.description} • Contoh fee & admin transparan.</div>
                         <div className="mt-3 hidden gap-2 sm:flex">
-                          <a href="/fee" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})} className="inline-flex h-9 items-center rounded-full bg-navy px-4 text-xs font-bold text-white">Cek Fee Lengkap</a>
-                          <a href="/daftar" className="inline-flex h-9 items-center rounded-full border border-border bg-white px-4 text-xs font-bold">Daftar & Coba</a>
+                          <Link href="/fee" className="inline-flex h-9 items-center rounded-full bg-navy px-4 text-xs font-bold text-white">Cek Fee Lengkap</Link>
+                          <Link href="/daftar" className="inline-flex h-9 items-center rounded-full border border-border bg-white px-4 text-xs font-bold">Daftar & Coba</Link>
                         </div>
                       </div>
                     </div>

@@ -7,7 +7,7 @@ import ProfitSimulator from "@/components/sections/ProfitSimulator";
 import ReceiptPrintGuide from "@/components/sections/ReceiptPrintGuide";
 import { guides } from "@/data/guides";
 import Link from "next/link";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
 export default function PanduanPage() {
   const cats = [...new Set(guides.map(g=>g.category))];
