@@ -1,1 +1,9 @@
 name = "cult-mitrav2"
+
+[settings]
+worker_name = "cult-mitrav2"
+
+[build]
+compatibility_date = "2026-11-27"
+
+main = ".open-next/worker.js"
