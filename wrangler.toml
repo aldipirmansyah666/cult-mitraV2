@@ -1,6 +1,11 @@
 name = "cult-mitrav2"
 
-[build]
+main = ".open-next/worker.js"
+
 compatibility_date = "2026-11-27"
 
-main = ".open-next/worker.js"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
