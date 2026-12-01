@@ -1,0 +1,10 @@
+# Headers keamanan dasar untuk Cloudflare Pages
+# File ini di-overwrite/digabung oleh OpenNext, tapi kita tetap sertakannya untuk pengembangan lokal
+
+/*
+ * X-Content-Type-Options: nosniff
+ * X-Frame-Options: SAMEORIGIN
+ * Referrer-Policy: strict-origin-when-cross-origin
+ */
+
+/* Hapbar komentar di atas jika ingin menambahkan header khusus per-path */

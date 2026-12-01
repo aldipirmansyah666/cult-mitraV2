@@ -1,0 +1,14 @@
+name = "cult-mitrav2"
+
+[build]
+command = "next build"
+output_dir = ".next/standalone"
+
+[dev]
+command = "next dev"
+port = 3000
+
+[env]
+
+[settings]
+worker_name = "cult-mitrav2"
