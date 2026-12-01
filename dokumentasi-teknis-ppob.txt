@@ -1,0 +1,373 @@
+DOKUMENTASI TEKNIS AWAL - SISTEM PPOB / KEAGENAN (ON-PREMISE)
+Stack: NestJS/Express + PostgreSQL + Redis (Lock & Queue) + Nginx
+Host: Server Lokal/Kantor (On-Premise) + API Provider (SBPAYS/Partner)
+
+================================================================
+BAGIAN 1: DFD CONTEXT (LEVEL 0) & DFD LEVEL 1
+================================================================
+
+--- 1.1 DFD Context Diagram - Level 0 (Mermaid.js) ---
+Copy kode di bawah ke VS Code atau mermaid.live:
+
+```mermaid
+flowchart TD
+    Mitra["Mitra / Agen<br/>Frontend Web"]
+    Admin["Admin Kantor<br/>Backoffice Web"]
+    SYS["Sistem Utama<br/>NestJS API + Worker"]
+    DB[("PostgreSQL<br/>System Database")]
+    Redis[("Redis<br/>Lock + Queue + Cache")]
+    Provider["API Provider PPOB<br/>SBPAYS / Partner"]
+
+    Mitra -->|"1. Inquiry / Payment / TopUp / Cetak Struk<br/>HTTPS + Idempotency-Key"| SYS
+    SYS -->|"2. Respon Inquiry / Struk / Status / Saldo"| Mitra
+
+    Admin -->|"3. Verifikasi Deposit / Kelola User / Margin / Monitor"| SYS
+    SYS -->|"4. Dashboard / Laporan / Log"| Admin
+
+    SYS <-->|"5. Read/Write Transaksi, Saldo, Ledger"| DB
+    SYS <-->|"6. Atomic Lock, Hold, Queue, Cache Inquiry"| Redis
+    SYS -->|"7. Inquiry / Payment / Advice-Recheck"| Provider
+    Provider -->|"8. Response: Success / Failed / Timeout"| SYS
+```
+
+--- 1.2 DFD Level 1 - Dekomposisi Proses Utama (Mermaid.js) ---
+
+```mermaid
+flowchart TD
+    Mitra["Mitra / Agen"]
+    Admin["Admin Kantor"]
+    Provider["API Provider<br/>SBPAYS"]
+
+    subgraph SYS["Sistem Utama - NestJS"]
+        P1["P1. Auth & RBAC<br/>JWT + PIN"]
+        P2["P2. Inquiry Controller<br/>Validasi + Cache"]
+        P3["P3. Payment Orchestrator<br/>Cek Saldo + Lock + Hold"]
+        P4["P4. Deposit Service<br/>Tiket + Verifikasi"]
+        P5["P5. Queue Worker<br/>Advice / Recheck Timeout"]
+        P6["P6. Admin Service<br/>User / Margin / Monitor"]
+    end
+
+    DB[("D1-D4 PostgreSQL<br/>users, wallets, mutations, ppob_transactions")]
+    Redis[("R1-R2 Redis<br/>Mutex Lock + BullMQ Queue")]
+
+    Mitra -->|"Login / PIN"| P1
+    P1 -->|"Session"| Mitra
+    Mitra -->|"Inquiry: product + customer_no"| P2
+    P2 <-->|"GET/SET cache 60-300s"| Redis
+    P2 -->|"Inquiry passthrough"| Provider
+    Provider -->|"Detail tagihan"| P2
+    P2 <-->|"Log inquiry"| DB
+    P2 -->|"Rincian tagihan"| Mitra
+
+    Mitra -->|"Payment + Idempotency-Key"| P3
+    P3 <-->|"1. Cek & Hold saldo SELECT FOR UPDATE"| DB
+    P3 <-->|"2. SET NX PX lock:pay:idemkey"| Redis
+    P3 -->|"3. Hit Payment Provider"| Provider
+    Provider -->|"Success / Failed / Timeout"| P3
+    P3 -->|"Update status + ledger"| DB
+    P3 -->|"Jika Timeout: enqueue job"| Redis
+    P3 -->|"Struk / Failed / Pending"| Mitra
+
+    Redis -->|"Consume job advice"| P5
+    P5 -->|"Advice / Check Status ref_id"| Provider
+    Provider -->|"Final status"| P5
+    P5 -->|"Finalize: commit / rollback hold"| DB
+    P5 -->|"Publish status via WS / polling"| Mitra
+
+    Mitra -->|"Buat tiket deposit + bukti transfer"| P4
+    P4 -->|"Insert tiket PENDING"| DB
+    Admin -->|"Verifikasi Approve / Reject"| P4
+    P4 -->|"Tambah saldo + ledger mutation"| DB
+    P4 -->|"Notifikasi saldo"| Mitra
+
+    Admin <-->|"CRUD user, margin, komisi, audit log"| P6
+    P6 <-->|"Read/Write"| DB
+    P6 <-->|"Flush cache margin"| Redis
+```
+
+Data Store mapping:
+- D1 users | D2 wallets | D3 wallet_mutations | D4 ppob_transactions + deposit_tickets
+- R1 lock:pay:{idempotency_key} (Mutex, TTL 15-30s) | R2 queue:ppob:advice (BullMQ + Delayed Retry)
+
+================================================================
+BAGIAN 2: FLOWCHART UTAMA - TRANSAKSI PPOB & TIMEOUT HANDLING
+================================================================
+
+```mermaid
+graph TD
+    A["Mitra Klik Bayar<br/>Kirim idempotency-key + product + customer_no + nominal"] --> B{"Cek Idempotency<br/>ref_id sudah ada di DB?"}
+    B -- "Ya - Duplikat" --> B1["Return transaksi existing<br/>Cegah Double Submit"]
+    B -- "Tidak - Baru" --> C["Validasi Auth, PIN, Produk Aktif<br/>Ambil hasil Inquiry terakhir"]
+    C --> D{"Cek Saldo di PostgreSQL<br/>balance - hold >= total?"}
+    D -- "Tidak Cukup" --> D1["Return 402 INSUFFICIENT_BALANCE<br/>Status FAILED"]
+    D -- "Cukup" --> E["Redis Atomic Lock<br/>SET lock:pay:idemkey NX PX 20s"]
+    E --> F{"Lock didapat?"}
+    F -- "Tidak - Race" --> F1["Return 409 CONFLICT<br/>Transaksi sedang diproses"]
+    F -- "Ya" --> G["DB Transaction BEGIN<br/>INSERT ppob_transactions HOLD<br/>UPDATE wallets hold_balance + version<br/>INSERT ledger HOLD"]
+    G --> H["Hit API Payment Provider<br/>timeout 15-25s"]
+    H --> I{"Response Provider?"}
+
+    I -- "SUCCESS" --> J["DB COMMIT:<br/>hold ke potong permanen<br/>simpan sn_number, ref_id<br/>ledger COMMIT<br/>status SUCCESS"]
+    J --> K["Release Redis Lock<br/>Return Struk ke Mitra"]
+
+    I -- "FAILED" --> L["DB ROLLBACK HOLD:<br/>kembalikan hold_balance<br/>ledger REFUND<br/>status FAILED"]
+    L --> M["Release Lock<br/>Return Gagal + reason"]
+
+    I -- "TIMEOUT / NO RESPONSE"] --> N["Update status PENDING/TIMEOUT<br/>Saldo TETAP HOLD<br/>Enqueue ke Redis Queue<br/>queue:ppob:advice"]
+    N --> O["Return ke Mitra:<br/>202 PENDING<br/>Jangan bayar ulang, auto-recheck berjalan"]
+
+    subgraph Worker["Redis Queue Worker - Auto Advice"]
+        direction TB
+        P["Worker consume job<br/>delay 30s, 2m, 5m, 15m"] --> Q["Hit Advice API<br/>check-status by ref_id"]
+        Q --> R{"Hasil Advice?"}
+        R -- "SUCCESS" --> S["Finalize COMMIT<br/>status SUCCESS + SN"]
+        R -- "FAILED" --> T["Finalize REFUND<br/>kembalikan hold + ledger"]
+        R -- "Masih TIMEOUT" --> U{"Retry < Max 10x?"}
+        U -- "Ya" --> V["Requeue with backoff"]
+        U -- "Tidak" --> W["Status MANUAL_REVIEW<br/>Alert Admin + Hold tetap<br/>Rekonsiliasi H+1"]
+    end
+
+    O -.-> P
+```
+
+Aturan kunci:
+1. Inquiry tidak pernah memotong saldo, wajib di-cache 60-300s untuk hemat hit provider.
+2. Payment wajib Idempotency-Key (UUID dari frontend) + Redis Lock TTL + SELECT ... FOR UPDATE + wallets.version (optimistic locking).
+3. Timeout = bukan gagal. Jangan refund otomatis, masukkan ke worker sampai ada kepastian.
+
+================================================================
+BAGIAN 3: ERD / SKEMA DATABASE (POSTGRESQL DDL + PRISMA)
+================================================================
+
+--- 3.1 ERD (Mermaid) ---
+
+```mermaid
+erDiagram
+    users ||--|| wallets : has
+    wallets ||--o{ wallet_mutations : ledger
+    users ||--o{ ppob_transactions : trx
+    users ||--o{ deposit_tickets : deposit
+    wallets ||--o{ deposit_tickets : credit_to
+
+    users {
+        uuid id PK
+        string role
+        string name
+        string phone
+        string pin_hash
+        boolean is_active
+        timestamptz created_at
+    }
+    wallets {
+        uuid id PK
+        uuid user_id FK_UK
+        bigint balance
+        bigint hold_balance
+        int version
+        timestamptz updated_at
+    }
+    wallet_mutations {
+        uuid id PK
+        uuid wallet_id FK
+        string type
+        bigint amount
+        bigint balance_before
+        bigint balance_after
+        string ref_type
+        uuid ref_id
+        timestamptz created_at
+    }
+    ppob_transactions {
+        uuid id PK
+        string idempotency_key UK
+        string ref_id UK
+        uuid user_id FK
+        string product_code
+        string customer_no
+        bigint amount
+        bigint admin_fee
+        bigint total
+        string status
+        string sn_number
+        jsonb provider_request
+        jsonb provider_response
+        timestamptz created_at
+    }
+    deposit_tickets {
+        uuid id PK
+        uuid user_id FK
+        bigint amount
+        string bank_dest
+        string proof_url
+        string status
+        timestamptz verified_at
+    }
+```
+
+--- 3.2 PostgreSQL DDL ---
+Prinsip finansial: BIGINT dalam Rupiah (tanpa desimal) untuk hindari float error.
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+CREATE TYPE user_role AS ENUM ('MITRA','ADMIN','SUPERADMIN');
+CREATE TYPE trx_status AS ENUM (
+  'INITIATED','HOLD','PENDING','TIMEOUT',
+  'SUCCESS','FAILED','REFUNDED','MANUAL_REVIEW'
+);
+CREATE TYPE mutation_type AS ENUM ('HOLD','COMMIT','REFUND','TOPUP','ADJUSTMENT');
+CREATE TYPE deposit_status AS ENUM ('PENDING','APPROVED','REJECTED');
+
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  role user_role NOT NULL DEFAULT 'MITRA',
+  name VARCHAR(100) NOT NULL,
+  phone VARCHAR(20) UNIQUE NOT NULL,
+  pin_hash TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE wallets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  hold_balance BIGINT NOT NULL DEFAULT 0 CHECK (hold_balance >= 0),
+  version INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_wallets_user ON wallets(user_id);
+
+CREATE TABLE wallet_mutations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_id UUID NOT NULL REFERENCES wallets(id) ON DELETE RESTRICT,
+  type mutation_type NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount <> 0),
+  balance_before BIGINT NOT NULL,
+  balance_after BIGINT NOT NULL,
+  ref_type VARCHAR(30) NOT NULL,
+  ref_id UUID NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_mutations_wallet_time ON wallet_mutations(wallet_id, created_at DESC);
+CREATE INDEX idx_mutations_ref ON wallet_mutations(ref_type, ref_id);
+
+CREATE TABLE ppob_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  idempotency_key VARCHAR(64) UNIQUE NOT NULL,
+  ref_id VARCHAR(64) UNIQUE NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id),
+  product_code VARCHAR(30) NOT NULL,
+  customer_no VARCHAR(40) NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  admin_fee BIGINT NOT NULL DEFAULT 0,
+  total BIGINT NOT NULL CHECK (total > 0),
+  status trx_status NOT NULL DEFAULT 'INITIATED',
+  sn_number VARCHAR(100),
+  provider_request JSONB,
+  provider_response JSONB,
+  retry_count INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_ppob_user_time ON ppob_transactions(user_id, created_at DESC);
+CREATE INDEX idx_ppob_status ON ppob_transactions(status, created_at);
+CREATE INDEX idx_ppob_customer ON ppob_transactions(product_code, customer_no);
+
+CREATE TABLE deposit_tickets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id),
+  wallet_id UUID NOT NULL REFERENCES wallets(id),
+  amount BIGINT NOT NULL CHECK (amount > 0),
+  bank_dest VARCHAR(40) NOT NULL,
+  proof_url TEXT,
+  status deposit_status NOT NULL DEFAULT 'PENDING',
+  verified_by UUID REFERENCES users(id),
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_deposit_status ON deposit_tickets(status, created_at);
+
+--- 3.3 Prisma Schema (alternatif) ---
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  role      UserRole @default(MITRA)
+  name      String
+  phone     String   @unique
+  pinHash   String
+  isActive  Boolean  @default(true)
+  wallet    Wallet?
+  ppobTrx   PpobTransaction[]
+  deposits  DepositTicket[]
+}
+
+model Wallet {
+  id          String @id @default(uuid()) @db.Uuid
+  userId      String @unique @db.Uuid
+  user        User   @relation(fields: [userId], references: [id])
+  balance     BigInt @default(0)
+  holdBalance BigInt @default(0)
+  version     Int    @default(0)
+  mutations   WalletMutation[]
+}
+
+model WalletMutation {
+  id            String @id @default(uuid()) @db.Uuid
+  walletId      String @db.Uuid
+  wallet        Wallet @relation(fields: [walletId], references: [id])
+  type          MutationType
+  amount        BigInt
+  balanceBefore BigInt
+  balanceAfter  BigInt
+  refType       String
+  refId         String @db.Uuid
+}
+
+model PpobTransaction {
+  id             String    @id @default(uuid()) @db.Uuid
+  idempotencyKey String    @unique
+  refId          String    @unique
+  userId         String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id])
+  productCode    String
+  customerNo     String
+  amount         BigInt
+  adminFee       BigInt
+  total          BigInt
+  status         TrxStatus @default(INITIATED)
+  snNumber       String?
+  providerRequest  Json?
+  providerResponse Json?
+  retryCount     Int       @default(0)
+}
+
+enum UserRole { MITRA ADMIN SUPERADMIN }
+enum TrxStatus { INITIATED HOLD PENDING TIMEOUT SUCCESS FAILED REFUNDED MANUAL_REVIEW }
+enum MutationType { HOLD COMMIT REFUND TOPUP ADJUSTMENT }
+
+================================================================
+BAGIAN 4: CHECKLIST KEAMANAN & IMPLEMENTASI (ON-PREMISE)
+================================================================
+
+1. Jaringan, Nginx & TLS - Jangan expose langsung Node/Postgres/Redis
+   - Topologi: Internet -> Router Kantor (Port Forward 80/443 saja) -> Nginx Reverse Proxy -> NestJS (3000). DB (5432) dan Redis (6379) hanya bind 127.0.0.1 / VLAN internal, tanpa port-forward.
+   - Wajib HTTPS dengan Let's Encrypt/Certbot di Nginx + auto-renew. Aktifkan rate-limit limit_req_zone untuk /inquiry dan /payment cegah brute-force & double-click.
+   - Jika IP kantor dinamis, gunakan DDNS + whitelist IP provider SBPAYS untuk callback, dan simpan secret callback di .env + validasi signature HMAC.
+
+2. Redis untuk Locking & Queue - Bukan sekadar cache
+   - Set SET lock:pay:{idempotency_key} NX PX 20000 + Lua script untuk release aman (cek token pemilik). TTL 15-30s.
+   - Gunakan BullMQ dengan attempts 10 + backoff exponential (30s,2m,5m,15m) untuk queue:ppob:advice. Aktifkan AOF + RDB persistence agar job timeout tidak hilang saat mati lampu. Untuk HA minimal: 1 master + 1 replica + Sentinel.
+   - Pisahkan DB index Redis: 0=cache, 1=lock, 2=queue agar FLUSHDB tidak menghapus lock.
+
+3. PostgreSQL - Anti Double-Spend & Backup PITR
+   - Semua payment dalam satu DB transaction: SELECT ... FOR UPDATE pada wallets + cek version + insert ledger HOLD/COMMIT/REFUND. Saldo available = balance - hold_balance.
+   - Backup wajib: pg_basebackup + WAL archiving harian ke NAS/disk eksternal + pg_dump harian, retensi 7-30 hari, dan uji restore tiap bulan.
+
+4. Keamanan Aplikasi Fintech
+   - Idempotency end-to-end: frontend generate UUID per klik Bayar, backend unique constraint di idempotency_key + ref_id. PIN transaksi terpisah dari password login, di-hash Argon2/bcrypt.
+   - Audit trail immutable: wallet_mutations hanya INSERT (no UPDATE/DELETE via REVOKE), simpan provider_request/response mentah JSONB untuk rekonsiliasi dengan SBPAYS.
+
+5. Observabilitas & Operasional Kantor
+   - Healthcheck: /health cek DB+Redis+Provider, dimonitor Uptime Kuma/Prometheus + Grafana. Nginx access log + NestJS correlation-id (X-Request-ID = ref_id) untuk tracing.
+   - SOP Timeout: dashboard Admin khusus PENDING/TIMEOUT dengan tombol Recheck Manual + Refund Paksa (dengan approval ganda). Jadwal rekonsiliasi H+1 dengan file settlement provider.
