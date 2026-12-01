@@ -1,7 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { siteConfig } from "@/config/site";
-import type { RegistrationFormData } from "@/types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -65,4 +64,4 @@ export function generateRegistrationWhatsAppUrl(data: RegistrationData) {
 }
 
 /** @deprecated Gunakan RegistrationData (5 field dasar, tanpa PII). */
-export type LegacyRegistrationFormData = RegistrationFormData;
+export type LegacyRegistrationFormData = RegistrationData;
